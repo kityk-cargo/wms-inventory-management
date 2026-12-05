@@ -25,15 +25,15 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v4
         with:
-          python-version: '3.11'
+          python-version: '3.12'
 
       - name: Cache pip dependencies
         uses: actions/cache@v3
         with:
           path: ~/.cache/pip
-          key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements-dev.txt') }}
+          key: ${{ runner.os }}-python312-pip-${{ hashFiles('requirements.txt', 'requirements-dev.txt') }}
           restore-keys: |
-            ${{ runner.os }}-pip-
+            ${{ runner.os }}-python312-pip-
 
       - name: Install dependencies
         run: |
@@ -54,6 +54,14 @@ jobs:
       - name: Run unit tests
         run: |
           pytest tests/unit --maxfail=0 --disable-warnings
+
+      - name: Smoke-test the Docker image
+        run: |
+          docker build --tag wms-inventory-smoke .
+          container_id=$(docker run --detach --publish 127.0.0.1::8000 wms-inventory-smoke)
+          trap 'docker logs "$container_id"; docker rm --force "$container_id"' EXIT
+          address=$(docker port "$container_id" 8000/tcp)
+          curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 "http://$address/health/liveness"
 
       - name: Pull Liquibase Image (TODO remove if possible)
         run: docker pull liquibase/liquibase:${{ env.LIQUIBASE_VERSION }}
@@ -83,6 +91,7 @@ jobs:
 
       # New step: Save Pact files to transient branch
       - name: Save Pact files to transient branch
+        if: github.event_name != 'pull_request' || !github.event.pull_request.draft
         run: |
           git config user.name "GitHub Actions"
           git config user.email "actions@github.com"
