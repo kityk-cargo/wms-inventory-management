@@ -1,15 +1,15 @@
 -r requirements.txt
 
 # Testing dependencies
-pytest==8.4.1
+pytest==9.2.0
 pytest-cov==6.2.1
 httpx==0.28.1  # For async testing
-pytest-asyncio==1.1.0
+pytest-asyncio==1.5.0
 pytest-html
 types-requests
 
 # Development tools
-black==25.1.0  # Code formatting
+black==26.10.1  # Code formatting
 isort==6.0.1  # Import sorting
 flake8==7.3.0  # Linting
 mypy==1.17.0  # Type checking
