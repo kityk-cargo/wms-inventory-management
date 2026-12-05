@@ -61,7 +61,18 @@ jobs:
           container_id=$(docker run --detach --publish 127.0.0.1::8000 wms-inventory-smoke)
           trap 'docker logs "$container_id"; docker rm --force "$container_id"' EXIT
           address=$(docker port "$container_id" 8000/tcp)
-          curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 "http://$address/health/liveness"
+          for attempt in {1..20}; do
+            if curl --fail --silent --show-error --max-time 2 "http://$address/health/liveness"; then
+              exit 0
+            fi
+            if [ "$(docker inspect --format '{{.State.Running}}' "$container_id")" != "true" ]; then
+              echo "Inventory container exited before it became live." >&2
+              exit 1
+            fi
+            sleep 1
+          done
+          echo "Inventory container did not become live after 20 attempts." >&2
+          exit 1
 
       - name: Pull Liquibase Image (TODO remove if possible)
         run: docker pull liquibase/liquibase:${{ env.LIQUIBASE_VERSION }}
